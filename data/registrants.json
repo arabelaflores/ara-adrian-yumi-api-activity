@@ -1,0 +1,44 @@
+{
+  "registrants": [
+    {
+      "id": 1,
+      "firstname": "Yumi",
+      "lastname": "Flores",
+      "contactNumber": "09123456789",
+      "chapter": "BNI",
+      "email": "yumi@test.com",
+      "filename": "sample.jpg",
+      "timestamp": "2025-11-22T03:27:51.043Z"
+    },
+    {
+      "id": 2,
+      "firstname": "Yumi",
+      "lastname": "Borlongan",
+      "contactNumber": "09123456789",
+      "chapter": "BNI",
+      "email": "yumi@test.com",
+      "filename": "sample.jpg",
+      "timestamp": "2025-11-22T03:29:18.637Z"
+    },
+    {
+      "id": 3,
+      "firstname": "Yumi",
+      "lastname": "Borlongan",
+      "contactNumber": "09123456789",
+      "chapter": "BNI",
+      "email": "yumi@test.com",
+      "filename": "sample.jpg",
+      "timestamp": "2025-11-22T03:31:19.423Z"
+    },
+    {
+      "id": 4,
+      "firstname": "Yumi",
+      "lastname": "Borlongan",
+      "contactNumber": "09123456789",
+      "chapter": "BNI",
+      "email": "yumi@test.com",
+      "filename": "sample.jpg",
+      "timestamp": "2025-11-22T03:33:44.889Z"
+    }
+  ]
+}
