@@ -1,86 +1,112 @@
 import { NextRequest, NextResponse } from "next/server";
-import fs from "fs";
-import fsPromises from "fs/promises";
+import fs from "fs/promises";
 import path from "path";
 
-const dataFolderPath = path.join(process.cwd(), "data");
-const dataFilePath = path.join(dataFolderPath, "registrants.json");
+// File locations
+const dataFolder = path.join(process.cwd(), "data");
+const dataFile = path.join(dataFolder, "registrants.json");
 
-type Registrant = {
-  id: number;
-  firstname: string;
-  lastname: string;
-  contactNumber: string;
-  chapter: string;
-  email: string;
-  filename: string;
-  timestamp: string;
-};
 
-export async function POST(request: NextRequest) {
+// Ensures the /data folder and JSON file exist
+async function ensureDataFile() {
+  await fs.mkdir(dataFolder, { recursive: true });
+
   try {
-    // Read raw text first to give better errors for empty body
-    const raw = await request.text();
-    if (!raw || raw.trim().length === 0) {
-      return NextResponse.json({ message: "Request body is empty" }, { status: 400 });
+    await fs.access(dataFile);
+  } catch {
+    await fs.writeFile(
+      dataFile,
+      JSON.stringify({ registrants: [] }, null, 2),
+      "utf-8"
+    );
+  }
+}
+
+// Read JSON and return array
+async function readRegistrants() {
+  await ensureDataFile();
+  const raw = await fs.readFile(dataFile, "utf-8");
+  return JSON.parse(raw).registrants || [];
+}
+
+// Write updated list to file
+async function saveRegistrants(registrants: any[]) {
+  await fs.writeFile(
+    dataFile,
+    JSON.stringify({ registrants }, null, 2),
+    "utf-8"
+  );
+}
+
+// --------------------------------Get------------------------------------------ //
+
+// GET all registrants
+export async function GET() {
+  try {
+    const registrants = await readRegistrants();
+
+    return NextResponse.json({
+      success: true,
+      message: "Registrants retrieved successfully",
+      count: registrants.length,
+      data: registrants,
+    });
+  } catch (err: any) {
+    return NextResponse.json(
+      {
+        success: false,
+        message: "Error retrieving registrants",
+        error: err.message,
+      },
+      { status: 500 }
+    );
+  }
+}
+
+// --------------------------------Put------------------------------------------ //
+
+// Update registrant
+export async function PUT(request: NextRequest) {
+  try {
+    const body = await request.json();
+    const { id, ...updates } = body;
+    // validation para if theres no id
+    if (!id) {
+      return NextResponse.json(
+        { success: false, error: "Missing registrant ID" },
+        { status: 400 }
+      );
+    }
+    // validation para if no updates or invalid fields
+    if (Object.keys(updates).length === 0) {
+      return NextResponse.json(
+        { success: false, error: "No fields to update" },
+        { status: 400 }
+      );
     }
 
-    let body: any;
-    try {
-      body = JSON.parse(raw);
-    } catch (err) {
-      return NextResponse.json({ message: "Invalid JSON in request body" , error: (err as Error).message}, { status: 400 });
+    // Ccheck nya if andun yung ID then return error if not found
+    const registrants = await readRegistrants();
+    const index = registrants.findIndex((r: any) => r.id === id);
+
+    if (index === -1) {
+      return NextResponse.json(
+        { success: false, error: `Registrant with ID ${id} not found` },
+        { status: 404 }
+      );
     }
 
-    const { firstname, lastname, contactNumber, chapter, email, filename } = body;
-    if (!firstname || !lastname || !contactNumber || !chapter || !email || !filename) {
-      return NextResponse.json({ message: "Missing required fields" }, { status: 400 });
-    }
+    // Merge updates sa existing registrant data and save
+    const updated = { ...registrants[index], ...updates };
+    registrants[index] = updated;
 
-    // ensure data folder
-    if (!fs.existsSync(dataFolderPath)) {
-      fs.mkdirSync(dataFolderPath, { recursive: true });
-    }
+    await saveRegistrants(registrants);
 
-    // ensure file exists with valid content
-    if (!fs.existsSync(dataFilePath)) {
-      await fsPromises.writeFile(dataFilePath, JSON.stringify({ registrants: [] }, null, 2), "utf-8");
-    }
-
-    // read file safely
-    const rawFile = await fsPromises.readFile(dataFilePath, "utf-8");
-    let fileData: { registrants: Registrant[] } = { registrants: [] };
-    if (rawFile && rawFile.trim().length > 0) {
-      try {
-        fileData = JSON.parse(rawFile);
-        if (!Array.isArray(fileData.registrants)) fileData.registrants = [];
-      } catch {
-        // corrupt file: reinitialize
-        fileData = { registrants: [] };
-      }
-    }
-
-    // generate id
-    const newId = fileData.registrants.length > 0 ? Math.max(...fileData.registrants.map(r => r.id)) + 1 : 1;
-
-    const newRegistrant: Registrant = {
-      id: newId,
-      firstname,
-      lastname,
-      contactNumber,
-      chapter,
-      email,
-      filename,
-      timestamp: new Date().toISOString()
-    };
-
-    fileData.registrants.push(newRegistrant);
-
-    await fsPromises.writeFile(dataFilePath, JSON.stringify(fileData, null, 2), "utf-8");
-
-    return NextResponse.json({ message: "Registrant added successfully", registrant: newRegistrant }, { status: 201 });
-  } catch (err) {
-    console.error("POST Error:", err);
-    return NextResponse.json({ message: "Failed to register", error: (err as Error).message }, { status: 500 });
+    return NextResponse.json({ success: true, data: updated });
+  } catch (err: any) {
+    return NextResponse.json(
+      { success: false, error: "Internal Server Error" },
+      { status: 500 }
+    );
   }
 }
